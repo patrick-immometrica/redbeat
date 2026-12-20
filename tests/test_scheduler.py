@@ -87,6 +87,18 @@ class test_RedBeatScheduler_schedule(RedBeatSchedulerTestBase):
         self.assertNotIn(up_next2.name, schedule)
         self.assertNotIn(later.name, schedule)
 
+    def test_due_entries_are_loaded_in_one_round_trip(self):
+        for i in range(5):
+            self.create_entry(name='due-{}'.format(i), s=due_now).save()
+
+        client = get_redis(self.app)
+        with patch.object(client, 'pipeline', wraps=client.pipeline) as pipeline:
+            schedule = self.s.schedule
+
+        self.assertEqual(len(schedule), 5)
+        # one to select the due keys, one to load them all
+        self.assertEqual(pipeline.call_count, 2)
+
     def test_stored_entries_are_listable_via_the_schedule_key(self):
         # the recipe documented in docs/tasks.rst: .schedule is a due-window
         # query, walking the sorted set is how you enumerate every entry
